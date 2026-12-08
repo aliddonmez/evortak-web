@@ -1,0 +1,25 @@
+# Local context documents; excluded from the initial publication.
+/docs/
+
+# Local configuration and secrets.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# OS and editor files.
+.DS_Store
+.idea/
+.vscode/
+*.iml
+
+# Generated files; these patterns do not select a technology stack.
+target/
+build/
+dist/
+node_modules/
+coverage/
+*.log
