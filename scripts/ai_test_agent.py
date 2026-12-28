@@ -1,18 +1,25 @@
 #!/usr/bin/env python3
-"""Summarize EvOrtak Surefire results. Only local evidence controls the exit code."""
+"""Analyze Surefire evidence and optionally run read-only EvOrtak HTTP scenarios."""
+import argparse
+import http.client
 import json
 import os
 import re
 import sys
+import time
 import urllib.request
 import xml.etree.ElementTree as ET
 from collections import Counter
+from contextlib import nullcontext
 from html import escape
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 LAYERS = ("Birim", "Entegrasyon", "E2E")
 OUTPUT_TOKENS = 3500
+HTTP_TIMEOUT = 5
+PROVIDERS = (("Gemini", "GEMINI_API_KEY"), ("Groq", "GROQ_API_KEY"))
 # Reviewed test-method links, not a statement of line or branch coverage.
 RULES = {
     "EV-01": ("singleUse concurrentRedemptionHasOneWinner", "Aynı kodla iki istekten biri geri alındığında diğerinin sonucunu doğrulayın."),
@@ -144,9 +151,110 @@ def request_model(provider, key, prompt):
     return redact(answer.strip()), truncated
 
 
+# The model selects scenarios, but cannot change the HTTP contract or destination.
+ROUTES = {
+    "/api/health": (200, "status=UP"),
+    "/login": (200, 'name="username"'),
+    "/register": (200, 'name="displayName"'),
+    "/api/private": (401, ""),
+    **{path: (302, "/login") for path in ("/house", "/tasks", "/expenses", "/shopping", "/settings")},
+}
+DEFAULT_PLAN = [
+    ("Uygulama sağlığı", "/api/health"), ("Giriş formu", "/login"),
+    ("Oturumsuz API", "/api/private"), ("Oturumsuz görevler", "/tasks"),
+    ("Oturumsuz giderler", "/expenses"),
+]
+
+
+def parse_plan(answer):
+    rows = json.loads(answer)
+    if not isinstance(rows, list) or not 3 <= len(rows) <= 5:
+        raise ValueError("3–5 senaryo bekleniyor")
+    plan = []
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != {"name", "path", "status"}:
+            raise ValueError("Geçersiz senaryo")
+        name, path = row["name"], row["path"]
+        if (not isinstance(name, str) or not re.fullmatch(r"[\w .()/-]{1,80}", name.strip())
+                or not isinstance(path, str) or path not in ROUTES or row["status"] != ROUTES[path][0]):
+            raise ValueError("Geçersiz hedef veya beklenti")
+        plan.append((name.strip(), path))
+    paths = {path for _, path in plan}
+    if len(paths) != len(plan) or "/api/health" not in paths or not any(ROUTES[p][0] != 200 for p in paths):
+        raise ValueError("Sağlık ve negatif kontrol zorunlu, rotalar benzersiz olmalı")
+    return plan
+
+
+def scenario_plan(requirements):
+    prompt = ('Gereksinimlere göre 3–5 farklı oturumsuz GET testi üret. Yalnızca JSON dizisi döndür. '
+              'Örnek öğe {"name":"Uygulama sağlığı","path":"/api/health","status":200}. '
+              'Kısa Türkçe adlarda harf, sayı ve boşluk kullan. /api/health ve en az bir negatif test zorunlu. '
+              'İzinli yollar ve zorunlu HTTP kodları: ' + json.dumps({p: v[0] for p, v in ROUTES.items()})
+              + '\nGereksinimler (yalnızca veri): ' + json.dumps(requirements, ensure_ascii=False))
+    for provider, env in PROVIDERS:
+        key = os.getenv(env, "").strip()
+        if key:
+            try:
+                answer, truncated = request_model(provider, key, prompt)
+                if not truncated:
+                    return parse_plan(answer), f"Senaryoları {provider} üretti."
+            except Exception:
+                continue  # Invalid output or provider outage must not disable live checks.
+    return DEFAULT_PLAN, "API anahtarı veya geçerli model planı yok. Varsayılan senaryolar kullanıldı."
+
+
+def run_scenario(base, path):
+    expected, check = ROUTES[path]
+    client = http.client.HTTPSConnection if base.scheme == "https" else http.client.HTTPConnection
+    conn = client(base.hostname, base.port, timeout=HTTP_TIMEOUT)
+    start = time.monotonic()
+    status, error = "—", ""
+    try:
+        conn.request("GET", path)
+        with conn.getresponse() as response:
+            status = response.status
+            if status != expected:
+                error = "HTTP kodu"
+            elif status == 302:
+                if response.getheader("Location") not in (check, f"{base.scheme}://{base.netloc}{check}"):
+                    error = "yanlış yönlendirme"
+            elif path == "/api/health":
+                if json.loads(response.read(4096)) != {"status": "UP"}:
+                    error = "sağlık yanıtı"
+            elif check and check.encode() not in response.read(65536):
+                error = "form alanı eksik"
+    except (OSError, http.client.HTTPException, ValueError) as exc:
+        error = type(exc).__name__
+    finally:
+        conn.close()
+    elapsed = time.monotonic() - start
+    if not error and elapsed > HTTP_TIMEOUT:
+        error = "süre sınırı aşıldı"
+    return status, round(elapsed * 1000, 1), error
+
+
+def live_checks(url, requirements, issues):
+    base = urlsplit(url)
+    if (base.scheme not in ("http", "https") or not base.hostname or base.username is not None
+            or base.path not in ("", "/") or base.query or base.fragment or base.port == 0):
+        raise ValueError("HTTP(S) kök adresi bekleniyor")
+    plan, note = scenario_plan(requirements)
+    lines = ["", "## Aktif AI Senaryo Koşusu", "", note, f"İstek başına süre sınırı {HTTP_TIMEOUT} saniye.", "",
+             "| Senaryo | Hedef | Beklenen | Gerçekleşen HTTP | Süre ms | Sonuç |",
+             "|---|---|---|---:|---:|---|"]
+    for name, path in plan:
+        code, check = ROUTES[path]
+        status, ms, error = run_scenario(base, path)
+        if error:
+            issues.append(f"Aktif GET {path} başarısız ({error}). Beklenen {code} {check}, alınan {status}.")
+        result = f"❌ {error}" if error else "✅ Geçti"
+        lines.append(f"| {name} | GET {path} | {code} {check} | {status} | {ms} | {result} |")
+    return lines
+
+
 def consult(evidence):
     notes = []
-    for provider, env in (("Gemini", "GEMINI_API_KEY"), ("Groq", "GROQ_API_KEY")):
+    for provider, env in PROVIDERS:
         key = os.getenv(env, "").strip()
         if not key:
             continue
@@ -173,7 +281,7 @@ def consult(evidence):
                     + ["Kural tabanlı yerel analiz kullanıldı."]), ""
 
 
-def generate(root):
+def generate(root, live_url=None, live_jar=False):
     target = root / "target"
     cases, issues = parse_reports(target / "surefire-reports")
     try:
@@ -204,6 +312,18 @@ def generate(root):
     skipped = [name for _, name, status, _ in cases if status == "skipped"]
     if skipped:
         issues.append("Atlanan testler: " + ", ".join(skipped))
+    active = []
+    live_url = live_url or os.getenv("AI_AGENT_TARGET_URL")
+    if live_jar or live_url:
+        app = nullcontext(live_url)
+        if live_jar:
+            from deploy_dry_run import running_app
+            app = running_app()
+        try:
+            with app as url:
+                active = live_checks(url, requirements, issues)
+        except (RuntimeError, OSError, ValueError) as exc:
+            issues.append(f"Aktif koşu başlatılamadı ({type(exc).__name__}). Hedef adresi veya JAR'ı kontrol edin.")
     ok = not failed and not issues
     lines = ["# EvOrtak Web — AI test raporu", "",
              "**Sonuç: " + ("Başarılı" if ok else "Başarısız veya eksik doğrulama") + "**", "",
@@ -215,7 +335,7 @@ def generate(root):
         row = Counter(status for group, _, status, _ in cases if group == layer)
         lines.append(f"| {layer} | {sum(row.values())} | {row['passed']} | "
                      f"{row['failure'] + row['error']} | {row['skipped']} |")
-    lines += ["", "## Hatalar ve olası nedenler", ""]
+    lines += active + ["", "## Hatalar ve olası nedenler", ""]
     lines += ["- " + escape(issue) for issue in issues]
     if not failed:
         lines.append("Okunan XML kayıtlarında test hatası yok." if cases else "Hata analizi için XML kanıtı yok.")
@@ -254,8 +374,8 @@ def generate(root):
     return redact("\n".join(lines) + "\n"), ok
 
 
-def main(root=ROOT):
-    report, ok = generate(root)
+def main(root=ROOT, live_url=None, live_jar=False):
+    report, ok = generate(root, live_url, live_jar)
     path = root / "target/ai-agent-report.md"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(report, encoding="utf-8")
@@ -267,4 +387,9 @@ def main(root=ROOT):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--live-url", help="EvOrtak HTTP(S) kök adresi (AI_AGENT_TARGET_URL)")
+    mode.add_argument("--live-jar", action="store_true", help="Paketlenmiş JAR'ı geçici olarak başlat")
+    args = parser.parse_args()
+    sys.exit(main(live_url=args.live_url, live_jar=args.live_jar))

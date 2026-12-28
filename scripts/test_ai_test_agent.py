@@ -5,12 +5,27 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from urllib.parse import urlsplit
+from unittest.mock import MagicMock, patch
 
 import ai_test_agent as agent
 
 
 class AgentTest(unittest.TestCase):
+    PLAN = [
+        {"name": "Sağlık", "path": "/api/health", "status": 200},
+        {"name": "Giriş", "path": "/login", "status": 200},
+        {"name": "Alışveriş", "path": "/shopping", "status": 302},
+    ]
+
+    @staticmethod
+    def response(status, body=b"", location=None):
+        response = MagicMock(status=status)
+        response.__enter__.return_value = response
+        response.read.return_value = body
+        response.getheader.return_value = location
+        return response
+
     def setUp(self):
         workspace = tempfile.TemporaryDirectory()
         self.addCleanup(workspace.cleanup)
@@ -44,6 +59,62 @@ class AgentTest(unittest.TestCase):
         self.assertIn("API anahtarı yok", report)
         self.assertIn("DomainTest.singleUse (geçti)", report)
         self.assertEqual(summary.read_text(encoding="utf-8"), "Previous\n" + report)
+
+    def test_generated_plan_uses_requirements_and_checks_first_response(self):
+        os.environ["GROQ_API_KEY"] = "secret-value"
+        with patch.object(agent, "request_model", side_effect=[(json.dumps(self.PLAN), False),
+                                                               ("Özet", False)]) as model, \
+                patch("http.client.HTTPConnection") as client:
+            client.return_value.getresponse.side_effect = [
+                self.response(200, b'{"status":"UP"}'), self.response(200, b'<input name="username">'),
+                self.response(302, location="http://localhost:8080/login")]
+            report, ok = agent.generate(self.root, "http://localhost:8080/")
+        self.assertTrue(ok)
+        self.assertIn("GDR-05", model.call_args_list[0].args[2])
+        self.assertIn("Senaryoları Groq üretti", report)
+        self.assertEqual(report.count("✅ Geçti"), 3)
+        self.assertEqual([c.args for c in client.return_value.request.call_args_list],
+                         [("GET", row["path"]) for row in self.PLAN])
+
+    def test_invalid_or_truncated_plan_falls_back(self):
+        os.environ["GEMINI_API_KEY"] = "secret-value"
+        for answer in ("invalid", "[]", json.dumps(self.PLAN[:2] + [self.PLAN[0]]),
+                       json.dumps(self.PLAN).replace("/shopping", "//other.example"),
+                       json.dumps(self.PLAN).replace("302", "200")):
+            with self.subTest(answer=answer), patch.object(agent, "request_model", return_value=(answer, False)):
+                self.assertEqual(agent.scenario_plan({})[0], agent.DEFAULT_PLAN)
+        with patch.object(agent, "request_model", return_value=(json.dumps(self.PLAN), True)):
+            self.assertEqual(agent.scenario_plan({})[0], agent.DEFAULT_PLAN)
+        with patch.object(agent, "request_model", side_effect=TimeoutError):
+            self.assertEqual(agent.scenario_plan({})[0], agent.DEFAULT_PLAN)
+
+    def test_live_failure_preserves_xml_summary_and_blocks_deploy(self):
+        summary = self.root / "summary"
+        os.environ.update(AI_AGENT_TARGET_URL="https://localhost", GITHUB_STEP_SUMMARY=str(summary))
+        with patch("http.client.HTTPSConnection") as client:
+            client.return_value.getresponse.side_effect = [
+                self.response(200, b'{"status":"DOWN"}'), self.response(200, b"no form"),
+                self.response(200), self.response(302, location="https://other.example/login"), TimeoutError()]
+            self.assertEqual(agent.main(self.root), 1)
+            self.assertEqual(client.return_value.request.call_count, 5)
+        report = (self.root / "target/ai-agent-report.md").read_text(encoding="utf-8")
+        self.assertEqual(summary.read_text(encoding="utf-8"), report)
+        for text in ("Aktif AI Senaryo Koşusu", "Varsayılan senaryolar", "DomainTest.singleUse (geçti)",
+                     "sağlık yanıtı", "form alanı eksik", "HTTP kodu", "yanlış yönlendirme", "TimeoutError"):
+            self.assertIn(text, report)
+
+    def test_slow_successful_response_fails_time_limit(self):
+        with patch("http.client.HTTPConnection") as client, patch("time.monotonic", side_effect=[0, 6]):
+            client.return_value.getresponse.return_value = self.response(200, b'{"status":"UP"}')
+            result = agent.run_scenario(urlsplit("http://localhost"), "/api/health")
+        self.assertEqual(result, (200, 6000, "süre sınırı aşıldı"))
+
+    def test_invalid_target_never_sends_request(self):
+        with patch("http.client.HTTPConnection") as client:
+            report, ok = agent.generate(self.root, "http://user:secret@localhost")
+            client.assert_not_called()
+        self.assertFalse(ok)
+        self.assertNotIn("secret", report)
 
     def test_failure_error_skipped_and_summary(self):
         for path in self.folder.glob("TEST-Example*.xml"):

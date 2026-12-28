@@ -98,14 +98,30 @@ jobs:
           pattern: '*-reports'
           path: target/surefire-reports
           merge-multiple: true
-      - name: Analyze test evidence
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        if: needs.e2e-tests.result == 'success'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Download application for live scenarios
+        if: needs.e2e-tests.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: application-jar
+          path: target
+      - name: Analyze test evidence and run live scenarios
         if: ${{ !cancelled() }}
         env:
           BUILD_RESULT: ${{ needs.build-and-unit-integration.result }}
           E2E_RESULT: ${{ needs.e2e-tests.result }}
           GEMINI_API_KEY: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.GEMINI_API_KEY || '' }}
           GROQ_API_KEY: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.GROQ_API_KEY || '' }}
-        run: python3 scripts/ai_test_agent.py
+        run: |
+          if [[ "$BUILD_RESULT" == success && "$E2E_RESULT" == success ]]; then
+            python3 scripts/ai_test_agent.py --live-jar
+          else
+            python3 scripts/ai_test_agent.py
+          fi
       - name: Upload AI report even on failure
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

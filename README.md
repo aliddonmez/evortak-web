@@ -28,13 +28,25 @@ python3 scripts/ai_test_agent.py
 
 Ajan, başarısız veya atlanan test, eksik aşama, bozuk XML ya da kaynak ve sonuç uyuşmazlığı olduğunda raporu yazıp `1` ile çıkar. API anahtarının olmaması ve sağlayıcı hataları tek başına başarısızlık yaratmaz. Ajanın çevrimdışı testlerini çalıştırmak için `python3 -m unittest discover -s scripts -v` kullanın.
 
+### Aktif HTTP testleri
+
+Mevcut XML raporlarına canlı kontroller eklemek için çalışan EvOrtak örneğinin kök adresini verin.
+
+```sh
+python3 scripts/ai_test_agent.py --live-url http://localhost:8080
+```
+
+Aynı adresi `AI_AGENT_TARGET_URL` ile de verebilirsiniz. `--live-jar` seçeneği ise paketlenmiş uygulamayı geçici bir yerel portta başlatıp koşu sonunda kapatır. Bu seçenekler ve ortam değişkeni yoksa ajan yalnızca mevcut raporları analiz eder.
+
+Model gereksinimlerden 3–5 oturumsuz GET senaryosu üretir. Ajan yalnızca izinli rotaları ve sabit HTTP beklentilerini kabul eder. Geçerli model yanıtı yoksa beş varsayılan senaryoyu çalıştırır. Durum kodu, içerik, yönlendirme veya 5 saniyelik süre sınırı kontrollerinden biri başarısız olursa ajan raporu yazıp `1` ile çıkar.
+
 ## GitHub Actions
 
 [CI/CD iş akışı](.github/workflows/ci-cd.yml) `main` dalına push, hedefi `main` olan pull request ve elle başlatma olaylarında çalışır.
 
 1. **Build → Unit Test → Integration Test** önce çalıştırılabilir JAR üretir. CI içinde `EVORTAK_ORDERED_TESTS=true` Maven profilini etkinleştirir. İki Surefire çalıştırması sıralıdır. Birim aşaması hata verirse entegrasyon başlamaz.
 2. **E2E Test** yalnızca ilk iş başarılıysa Chrome ve ChromeDriver kurup tarayıcı testlerini çalıştırır.
-3. **AI Agent Test** iptal dışındaki başarısızlıklarda da mevcut test raporlarını inceler. Derleme XML üretmeden durduysa eksik kanıtı ve iş sonucunu bildirir. Tam derleme günlüğü ilgili Actions işindedir. Markdown raporu iş özetine ve `ai-agent-report` artifact'ına yazılır.
+3. **AI Agent Test** önceki işler başarılıysa ilk işin JAR dosyasıyla canlı HTTP testlerini çalıştırır. İptal dışındaki başarısızlıklarda mevcut test raporlarını inceler ve eksik kanıtları bildirir. Markdown raporu iş özetine ve `ai-agent-report` artifact'ına yazılır.
 4. **Deploy (dry-run)** yalnızca üç iş de başarılıysa ilk işin JAR dosyasını indirir. Uygulamayı yalnızca `127.0.0.1` üzerinde geçici bir portta başlatır, sağlık yanıtını doğrular ve süreci kapatır. Dış ortama yayın yapılmaz.
 
 CI akışını yerelde sırasıyla denemek için macOS veya Linux üzerinde aşağıdaki komutları çalıştırın.
@@ -43,7 +55,7 @@ CI akışını yerelde sırasıyla denemek için macOS veya Linux üzerinde aşa
 mvn -B clean package -DskipTests &&
 EVORTAK_ORDERED_TESTS=true mvn -B test &&
 mvn -B -Pe2e test &&
-python3 scripts/ai_test_agent.py &&
+python3 scripts/ai_test_agent.py --live-jar &&
 python3 scripts/deploy_dry_run.py
 ```
 
