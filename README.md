@@ -49,7 +49,15 @@ Model gereksinimlerden 3–5 oturumsuz GET senaryosu üretir. Ajan yalnızca izi
 1. **Build → Unit Test → Integration Test** önce çalıştırılabilir JAR üretir. CI içinde `EVORTAK_ORDERED_TESTS=true` Maven profilini etkinleştirir. İki Surefire çalıştırması sıralıdır. Birim aşaması hata verirse entegrasyon başlamaz.
 2. **E2E Test** yalnızca ilk iş başarılıysa Chrome ve ChromeDriver kurup tarayıcı testlerini çalıştırır.
 3. **AI Agent Test** önceki işler başarılıysa ilk işin JAR dosyasıyla canlı HTTP testlerini çalıştırır. İptal dışındaki başarısızlıklarda mevcut test raporlarını inceler ve eksik kanıtları bildirir. Markdown raporu iş özetine ve `ai-agent-report` artifact'ına yazılır.
-4. **Deploy (dry-run)** yalnızca üç iş de başarılıysa ilk işin JAR dosyasını indirir. Uygulamayı yalnızca `127.0.0.1` üzerinde geçici bir portta başlatır, sağlık yanıtını doğrular ve süreci kapatır. Dış ortama yayın yapılmaz.
+4. **Deploy** üç iş de başarılıysa paketlenen JAR'ı geçici bir yerel portta çalıştırır ve sağlık yanıtını doğrular. Bu kontrol geçerse `main` dalındaki push ve manuel çalıştırmalar isteğe bağlı Render dağıtımını tetikler. Pull request'lerde yalnızca yerel kontrol yapılır.
+
+### Render kurulumu
+
+1. Render'da **New → Blueprint** ile bu deponun `main` dalını bağlayıp `render.yaml` dosyasını uygulayın. Ücretsiz Docker servisi oluşturulur. Render'ın her commit'te bağımsız dağıtım yapması kapalıdır.
+2. Render servisinin **Settings → Deploy Hook** adresini GitHub deposunda **Settings → Secrets and variables → Actions** altında `RENDER_DEPLOY_HOOK_URL` sırrı olarak kaydedin. Bu sır yoksa yalnızca yerel kontrol çalışır.
+3. Canlı doğrulama için servisin HTTPS kök adresini `RENDER_SERVICE_URL` sırrına ekleyin. GitHub Actions, `/api/health` için HTTP 200, `status=UP` ve test edilen commit ile eşleşen `X-Deploy-Commit` başlığını 15 dakika bekler. Bu adres yoksa yalnızca dağıtım isteğinin kabul edildiğini doğrular.
+
+**Veri kalıcılığı:** H2 bellekte çalışır. Uygulama yeniden başladığında veya yeniden dağıtıldığında kayıtlar silinir. Bu kurulum demo amaçlıdır.
 
 CI akışını yerelde sırasıyla denemek için macOS veya Linux üzerinde aşağıdaki komutları çalıştırın.
 

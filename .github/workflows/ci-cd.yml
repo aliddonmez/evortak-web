@@ -138,7 +138,7 @@ jobs:
       needs.e2e-tests.result == 'success' &&
       needs.ai-agent-test.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -153,3 +153,40 @@ jobs:
           path: target
       - name: Dry-run deployment on loopback
         run: python3 scripts/deploy_dry_run.py
+      - name: Deploy tested commit to Render
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          SERVICE_URL: ${{ secrets.RENDER_SERVICE_URL }}
+        run: |
+          if [[ -z "$HOOK_URL" ]]; then
+            echo "Render hook tanımlı değil. Yalnızca dry-run yapıldı."
+            exit 0
+          fi
+
+          code=$(curl -sS --max-time 30 --proto '=https' -X POST -o /dev/null \
+            -w '%{http_code}' "${HOOK_URL}&ref=${GITHUB_SHA}")
+          if [[ "$code" != 2?? ]]; then
+            echo "::error::Render deploy hook HTTP $code"
+            exit 1
+          fi
+          if [[ -z "$SERVICE_URL" ]]; then
+            echo "Deploy tetiklendi. RENDER_SERVICE_URL tanımlı olmadığı için canlı kontrol atlandı."
+            exit 0
+          fi
+
+          body=$(mktemp)
+          trap 'rm -f "$body"' EXIT
+          deadline=$((SECONDS + 900))
+          while (( SECONDS < deadline )); do
+            if result=$(curl -s --max-time 15 --proto '=https' -o "$body" \
+                 -w '%{http_code}:%header{x-deploy-commit}' "${SERVICE_URL%/}/api/health") \
+               && [[ "$result" == "200:$GITHUB_SHA" ]] \
+               && jq -e '.status == "UP"' "$body" >/dev/null 2>&1; then
+              echo "Render $GITHUB_SHA /api/health HTTP 200, status=UP"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Render üzerinde beklenen sürüm 15 dakika içinde sağlıklı duruma gelmedi."
+          exit 1
