@@ -1,0 +1,139 @@
+name: EvOrtak CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-unit-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Build
+        run: mvn -B clean package -DskipTests
+      - name: Unit Test → Integration Test
+        env:
+          EVORTAK_ORDERED_TESTS: 'true'
+        run: mvn -B test
+      - name: Upload Surefire reports
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: unit-integration-reports
+          path: target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Preserve the packaged JAR
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: application-jar
+          path: target/evortak-web-*.jar
+          if-no-files-found: error
+          retention-days: 7
+
+  e2e-tests:
+    needs: build-and-unit-integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Install Chrome and matching ChromeDriver
+        id: chrome
+        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2
+        with:
+          chrome-version: stable
+          install-chromedriver: true
+      - name: E2E Test
+        env:
+          SE_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: |
+          "$SE_BROWSER_PATH" --version
+          chromedriver --version
+          mvn -B -Pe2e test
+      - name: Upload Selenium reports
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: e2e-reports
+          path: target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 7
+
+  ai-agent-test:
+    needs: [build-and-unit-integration, e2e-tests]
+    if: always() && needs.build-and-unit-integration.result != 'cancelled' && needs.e2e-tests.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Validate the analyzer offline
+        run: python3 -m unittest discover -s scripts -v
+      - name: Download available test reports
+        if: ${{ !cancelled() }}
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: '*-reports'
+          path: target/surefire-reports
+          merge-multiple: true
+      - name: Analyze test evidence
+        if: ${{ !cancelled() }}
+        env:
+          BUILD_RESULT: ${{ needs.build-and-unit-integration.result }}
+          E2E_RESULT: ${{ needs.e2e-tests.result }}
+          GEMINI_API_KEY: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.GEMINI_API_KEY || '' }}
+          GROQ_API_KEY: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.GROQ_API_KEY || '' }}
+        run: python3 scripts/ai_test_agent.py
+      - name: Upload AI report even on failure
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ai-agent-report
+          path: target/ai-agent-report.md
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    needs: [build-and-unit-integration, e2e-tests, ai-agent-test]
+    if: >-
+      needs.build-and-unit-integration.result == 'success' &&
+      needs.e2e-tests.result == 'success' &&
+      needs.ai-agent-test.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: application-jar
+          path: target
+      - name: Dry-run deployment on loopback
+        run: python3 scripts/deploy_dry_run.py

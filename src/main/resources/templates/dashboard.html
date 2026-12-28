@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<body>
+<main th:fragment="summary" class="container dashboard py-4 py-lg-5">
+    <header class="hero rounded-4 p-4 p-md-5">
+        <svg class="hero-art" viewBox="0 0 360 160" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
+            <circle cx="244" cy="70" r="49" fill="#e3ed99"/>
+            <path d="M0 160Q72 89 178 123T360 95V160" fill="#26685a"/>
+            <path d="M103 160V95l65-48 65 48v65" fill="#287665"/>
+            <g stroke="#bfdebd" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M91 104l77-57 77 57M103 96v64m130 0V96M125 160v-44h29v44m24-46h33v26h-33zM194 114v26m-16-13h33"/>
+                <path d="M280 160v-48m0 10-10-10m10 24 13-13"/>
+                <ellipse cx="280" cy="112" rx="20" ry="32"/>
+            </g>
+        </svg>
+        <div class="col-md-8">
+            <p class="mb-2 opacity-75" th:text="|${actor.house.name} · ${actor.displayName}|"></p>
+            <h1 class="fw-bold mb-0">Bugün / Ev Özeti</h1>
+        </div>
+    </header>
+
+    <div class="row g-3 mt-1">
+        <div class="col-md-4">
+            <a class="metric panel h-100" href="/tasks">
+                <span class="value" th:text="${openTasks.size()}"></span>
+                <span class="icon-tile "><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H5v16h14V5h-4M9 3h6v4H9zM8 14l3 3 5-6"/></svg></span>
+                <h2>Açık Görev</h2>
+                <small>Tamamlanmayı bekleyen işler</small>
+                <span class="go text-nowrap">Git →</span>
+            </a>
+        </div>
+        <div class="col-md-4">
+            <a class="metric panel h-100" href="/shopping">
+                <span class="value" th:text="${shoppingCount}"></span>
+                <span class="icon-tile bg-primary-subtle text-primary-emphasis"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18l-2 12H5L3 8ZM7 8l4-5m6 5-4-5m-4 9v4m6-4v4"/></svg></span>
+                <h2>Alınacak Ürün</h2>
+                <small>Alışveriş listesinde kalanlar</small>
+                <span class="go text-nowrap">Git →</span>
+            </a>
+        </div>
+        <div class="col-md-4">
+            <a class="metric panel h-100" href="/expenses">
+                <span class="value" th:classappend="${!pending.empty ? 'badge text-bg-warning rounded-pill' : ''}" th:text="${pending.size()}"></span>
+                <span class="icon-tile bg-warning-subtle text-warning-emphasis"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v13H3zM3 10h18M7 15h3"/></svg></span>
+                <h2>Onay Bekleyen Ödeme</h2>
+                <small>Henüz sonuçlanmamış bildirimler</small>
+                <span class="go text-nowrap">Git →</span>
+            </a>
+        </div>
+    </div>
+
+    <section class="panel mt-3">
+        <h2 class="mb-2">Tamamlanmamış Görevler</h2>
+        <p class="text-secondary mb-0" th:if="${openTasks.empty}">Açık görev yok.</p>
+        <div class="task-row" th:each="task : ${openTasks}">
+            <a class="task-title text-truncate" th:title="${task.title}" th:href="@{/tasks/{id}(id=${task.id})}" th:text="${task.title}"></a>
+            <span class="badge bg-light text-dark border rounded-pill text-truncate"
+                  th:title="${task.plannedAssignee.displayName}" th:text="${task.plannedAssignee.displayName}"></span>
+            <time class="text-secondary text-nowrap" th:datetime="${task.dueDate}"
+                  th:text="${#temporals.format(task.dueDate, 'dd.MM.yyyy')}"></time>
+            <form method="post" th:action="@{/tasks/{id}/complete(id=${task.id})}">
+                <button class="btn btn-sm btn-outline-success" th:attr="aria-label=|${task.title} görevini tamamla|">Tamamla</button>
+            </form>
+        </div>
+    </section>
+
+    <div id="notifications" class="mt-3">
+        <section class="panel">
+            <h2 class="mb-3">Bildirimler</h2>
+            <p th:if="${pending.empty}" class="d-flex align-items-center gap-2 text-secondary mb-0">
+                <span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M8 12l3 3 5-6"/></svg></span>
+                Bekleyen ödeme bildirimi bulunmuyor. Her şey güncel.
+            </p>
+            <a class="row-link payment align-items-center gap-2 mt-2 px-3"
+               th:each="r : ${pending}" th:href="@{/expenses/{id}(id=${r.expense.id})}">
+                <div class="payment-copy">
+                    <strong th:text="${r.toUser.id == actor.id ? 'Onayınızı bekliyor' : 'Onay bekliyor'}"></strong>
+                    <span class="d-block small text-truncate" th:title="${r.expense.description}" th:text="${r.expense.description}"></span>
+                    <span class="d-block small text-truncate" th:text="|${r.fromUser.displayName} → ${r.toUser.displayName}|"></span>
+                </div>
+                <span class="badge bg-success-subtle text-success text-nowrap" th:text="|${r.amount} TL|"></span>
+            </a>
+        </section>
+        <div class="row g-3 mt-0">
+            <div class="col-md-6">
+                <section class="panel h-100">
+                    <h2 class="mb-3">Son Eklenen Görevler</h2>
+                    <small class="text-secondary" th:if="${recentTasks.empty}">Henüz görev yok.</small>
+                    <div class="feed-item" th:each="t : ${recentTasks}">
+                        <a class="row-link d-flex align-items-center justify-content-between gap-2"
+                           th:href="@{/tasks/{id}(id=${t.id})}">
+                            <span class="feed-title text-truncate" th:title="${t.title}" th:text="${t.title}"></span>
+                            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+                        </a>
+                    </div>
+                </section>
+            </div>
+            <div class="col-md-6">
+                <section class="panel h-100">
+                    <h2 class="mb-3">Son Eklenen Giderler</h2>
+                    <small class="text-secondary" th:if="${recentExpenses.empty}">Henüz gider yok.</small>
+                    <div class="feed-item" th:each="e : ${recentExpenses}">
+                        <a class="row-link" th:href="@{/expenses/{id}(id=${e.id})}">
+                            <span class="expense-name text-truncate" th:title="${e.description}" th:text="${e.description}"></span> · <span class="badge bg-success-subtle text-success rounded-pill" th:text="|${e.totalAmount} TL|"></span>
+                        </a>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

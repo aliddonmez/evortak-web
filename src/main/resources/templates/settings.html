@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Ayarlar')}"></head>
+<body>
+<nav th:replace="~{layout :: nav}"></nav>
+<main class="container py-5">
+    <h1 class="fw-bold mb-4">Ayarlar</h1>
+    <p role="alert" class="alert alert-danger" th:if="${error}" th:text="${error}"></p>
+    <p role="status" class="alert alert-success" th:if="${success}" th:text="${success}"></p>
+    <form method="post" th:action="@{/settings/profile}" class="panel mb-3">
+        <h2 class="h4">Profil</h2>
+        <p class="text-secondary" th:text="${user.email}"></p>
+        <label class="w-100 mb-3">Görünen ad
+            <input class="form-control" name="displayName" autocomplete="name" maxlength="80"
+                   th:value="${user.displayName}" required>
+        </label>
+        <button class="btn btn-success">Adı kaydet</button>
+    </form>
+    <form method="post" th:action="@{/settings/password}" class="panel">
+        <h2 class="h4">Şifre değiştir</h2>
+        <label class="w-100 mb-3">Mevcut şifre
+            <input class="form-control" type="password" autocomplete="current-password" name="currentPassword" required>
+        </label>
+        <label class="w-100">Yeni şifre
+            <input class="form-control" type="password" autocomplete="new-password" name="newPassword"
+                   minlength="8" maxlength="72" required>
+        </label>
+        <p class="form-text mb-3">En az 8 karakter ve en fazla 72 bayt.</p>
+        <button class="btn btn-success">Şifreyi değiştir</button>
+    </form>
+</main>
+</body>
+</html>

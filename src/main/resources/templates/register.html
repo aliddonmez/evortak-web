@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Hesap oluştur')}"></head>
+<body>
+<main class="container py-5 narrow">
+    <a class="brand" href="/">EvOrtak Web</a>
+    <h1 class="fw-bold mb-4">Hesap oluştur</h1>
+    <p class="alert alert-danger" th:if="${error}" th:text="${error}"></p>
+    <form class="panel" method="post" th:action="@{/register}">
+        <label class="form-label" for="displayName">Adın</label>
+        <input class="form-control mb-3" id="displayName" name="displayName" type="text" maxlength="80" required>
+        <label class="form-label" for="email">E-posta</label>
+        <input class="form-control mb-3" id="email" name="email" type="email" maxlength="254" required>
+        <label class="form-label" for="password">Şifre (en az 8 karakter, en fazla 72 bayt)</label>
+        <input class="form-control mb-3" id="password" name="password" type="password" maxlength="72" minlength="8" required>
+        <button class="btn btn-success w-100">Kayıt ol</button>
+    </form>
+    <a class="link-success d-block mt-3" href="/login">Giriş yap</a>
+</main>
+</body>
+</html>

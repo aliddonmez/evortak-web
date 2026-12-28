@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Evim')}"></head>
+<body>
+<nav th:replace="~{layout :: nav}"></nav>
+<main class="container py-5">
+    <th:block th:replace="~{invalid :: alert(@{/house})}"></th:block>
+    
+    <p class="alert alert-warning" role="alert" th:if="${warning}" th:text="${warning}"></p>
+    <h1 class="fw-bold mb-4">Evim</h1>
+    <div th:if="${user.house == null}" class="row g-3">
+        <div class="col-md-6">
+            <form class="panel" method="post" th:action="@{/house}">
+                <h2 class="h4">Yeni ev oluştur</h2>
+                <label class="form-label" for="name">Ev adı</label>
+        <input class="form-control mb-3" id="name" name="name" type="text" maxlength="100" required>
+                <button class="btn btn-success">Ev oluştur</button>
+            </form>
+        </div>
+        <div class="col-md-6">
+            <form class="panel" method="post" th:action="@{/house/join}">
+                <h2 class="h4">Bir eve katıl</h2>
+                <label class="form-label" for="code">Davet kodu</label>
+        <input class="form-control mb-3" id="code" name="code" type="text" maxlength="100" required>
+                <button class="btn btn-success">Katıl</button>
+            </form>
+        </div>
+    </div>
+    <section class="panel" th:if="${user.house != null}">
+        <h2 th:text="${user.house.name}"></h2>
+        <p><span th:text="${user.displayName}"></span> · <span th:text="${user.admin ? 'Yönetici' : 'Üye'}"></span></p>
+        <a class="btn btn-success" href="/shopping">Alışveriş listesine git</a>
+    </section>
+    <section class="panel mt-3" th:if="${members != null}">
+        <h2 class="h4">Ev üyeleri</h2>
+        <div class="border-top py-3 d-flex align-items-center flex-wrap gap-2" th:each="m : ${members}">
+            <strong th:text="${m.displayName}"></strong>
+            <span th:if="${m.id == user.id}" class="text-secondary">(Siz)</span>
+            <span class="badge rounded-pill me-auto" th:classappend="${m.admin ? 'text-bg-success' : 'text-bg-light'}"
+                  th:text="${m.admin ? 'Yönetici' : 'Üye'}"></span>
+            <form th:if="${user.admin and m.id != user.id}" method="post"
+                  th:action="@{/house/members/{id}/remove(id=${m.id})}"
+                  onsubmit="return confirm('Bu üyeyi evden çıkarmak istiyor musunuz?')">
+                <button class="btn btn-outline-danger btn-sm">Evden çıkar</button>
+            </form>
+        </div>
+    </section>
+    <section class="panel mt-3" th:if="${user.admin}">
+        <h2 class="h4">Ev ayarları</h2>
+        <form class="d-flex gap-2 align-items-end" method="post" th:action="@{/house/settings}">
+            <label class="flex-grow-1">Ev adı
+                <input class="form-control" name="name" th:value="${user.house.name}" maxlength="100" required>
+            </label>
+            <button class="btn btn-success">Kaydet</button>
+        </form>
+    </section>
+    <section class="panel mt-3" th:if="${user.admin}">
+        <h2 class="h4">Davetler</h2>
+        <p>Her kod 24 saat geçerlidir ve yalnızca bir kez kullanılabilir.</p>
+        <form method="post" th:action="@{/house/invites}">
+            <button class="btn btn-outline-success">Davet kodu oluştur</button>
+        </form>
+        <div class="border-top mt-3 pt-3 d-flex flex-wrap align-items-center gap-2" th:each="invite : ${invites}">
+            <code class="me-auto" th:text="${invite.code}"></code>
+            <form method="post" th:action="@{/house/invites/{id}/revoke(id=${invite.id})}">
+                <button class="btn btn-outline-danger btn-sm">İptal et</button>
+            </form>
+        </div>
+    </section>
+    <form th:if="${user.house != null}" class="mt-4" method="post" th:action="@{/house/leave}">
+        <p class="small text-secondary">Ayrıldıktan sonra bu evdeki ödemeleri onaylayamazsınız.
+            Açık alacaklarınızı önce kontrol edin.</p>
+        <button class="btn btn-outline-danger">Evden Ayrıl</button>
+    </form>
+</main>
+</body>
+</html>

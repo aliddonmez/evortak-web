@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Giderler')}"></head>
+<body>
+<nav th:replace="~{layout :: nav}"></nav>
+<main class="container py-5">
+    <th:block th:replace="~{invalid :: alert(@{/expenses})}"></th:block>
+    <a th:if="${detail}" class="link-success" href="/expenses">← Tüm giderler</a>
+    <h1 class="fw-bold mb-4" th:text="${detail ? 'Gider detayı' : 'Giderler'}"></h1>
+    <form th:unless="${detail}" method="post" th:action="@{/expenses}" class="panel mb-4">
+        <h2 class="h5">Ödediğim gideri ekle</h2>
+        <div class="row g-3 align-items-end">
+            <label class="col-md-6">Açıklama
+                <input class="form-control" id="description" name="description" maxlength="100" required>
+            </label>
+            <label class="col-md-4">Toplam (TL)
+                <input class="form-control" id="total" name="totalAmount" inputmode="decimal" required>
+            </label>
+            <div class="col-md-2"><button class="btn btn-success w-100" id="add-expense">Ekle</button></div>
+        </div>
+        <details class="mt-3">
+            <summary>Özel paylar · Boş bırakırsanız eşit bölünür</summary>
+            <div class="row g-2 pt-2">
+                <label class="col-sm-4" th:each="u : ${ledger.members}">
+                    <span th:text="${u.displayName}"></span> (TL)
+                    <input class="form-control" inputmode="decimal" th:name="|share_${u.id}|">
+                </label>
+            </div>
+        </details>
+    </form>
+    <p class="panel text-center" th:if="${ledger.entries.empty}">Henüz gider yok.</p>
+    <article class="panel mb-3" th:each="e : ${ledger.entries}"
+             th:with="me=${ledger.actor}, due=${e.balance(me)}, owner=${e.paidBy.id == me.id}">
+        <div class="d-flex justify-content-between gap-2">
+            <h2 class="h5" th:text="${e.description}"></h2>
+            <strong th:text="|${e.totalAmount} TL|"></strong>
+        </div>
+        <p class="text-secondary" th:text="|Ödeyen · ${e.paidBy.displayName}|"></p>
+        <a th:unless="${detail}" class="btn btn-outline-success mb-3"
+           th:href="@{/expenses/{id}(id=${e.id})}">Detay / Düzenle</a>
+        <h3 th:if="${detail}" class="h6">Paylar ve kalan borçlar</h3>
+        <div class="table-responsive">
+        <table class="table align-middle">
+            <thead><tr><th>Üye</th><th>Pay (TL)</th><th>Kalan borç (TL)</th></tr></thead>
+            <tbody>
+            <tr th:each="s : ${e.shares}">
+                <td th:text="${s.debtor.displayName}"></td>
+                <td class="share" th:text="${s.amount}"></td>
+                <td th:text="${e.balance(s.debtor)}"></td>
+            </tr>
+            </tbody>
+        </table>
+        </div>
+        <form class="d-flex gap-2 mb-3" method="post" th:if="${due.signum() > 0 and !e.waiting(me)}"
+              th:action="@{/expenses/{id}/report(id=${e.id})}">
+            <input name="amount" inputmode="decimal" aria-label="Ödeme tutarı" class="form-control"
+                   th:value="${due}" required>
+            <button class="btn btn-success">Ödedim</button>
+        </form>
+        <h3 th:if="${detail}" class="h6 mt-4">Ödeme bildirimleri</h3>
+        <p th:if="${detail and e.reports.empty}" class="text-secondary">Henüz ödeme bildirimi yok.</p>
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-2" th:each="r : ${e.reports}">
+            <span th:text="|${r.fromUser.displayName} → ${r.toUser.displayName} · ${r.amount} TL|"></span>
+            <span class="me-auto" th:switch="${r.status.name()}">
+                <span th:case="'PENDING'">Onay bekliyor</span>
+                <span th:case="'APPROVED'">Onaylandı</span>
+                <span th:case="'REJECTED'">Reddedildi</span>
+                <span th:case="'WITHDRAWN'">Geri çekildi</span>
+            </span>
+            <form th:if="${r.pending and owner}" method="post"
+                  th:action="@{/expenses/payments/{id}/approve(id=${r.id})}">
+                <button class="btn btn-success btn-sm">Onayla</button>
+            </form>
+            <form th:if="${r.pending and owner}" method="post"
+                  th:action="@{/expenses/payments/{id}/reject(id=${r.id})}">
+                <button class="btn btn-outline-danger btn-sm">Reddet</button>
+            </form>
+            <form th:if="${r.pending and r.fromUser.id == me.id}" method="post"
+                  th:action="@{/expenses/payments/{id}/withdraw(id=${r.id})}">
+                <button class="btn btn-outline-secondary btn-sm">Geri çek</button>
+            </form>
+        </div>
+        <p th:if="${owner and e.pending}" class="alert alert-warning">Bekleyen bildirim sonuçlanana kadar gider düzenlenemez.</p>
+        <details th:if="${detail and owner and !e.pending}" open>
+            <summary>Gideri düzenle</summary>
+            <form class="row g-2 mt-1" method="post" th:action="@{/expenses/{id}/edit(id=${e.id})}">
+                <label class="col-sm-8">Açıklama
+                    <input class="form-control" name="description" th:value="${e.description}" maxlength="100" required>
+                </label>
+                <label class="col-sm-4">Toplam (TL)
+                    <input class="form-control" name="totalAmount" th:value="${e.totalAmount}" inputmode="decimal" required>
+                </label>
+                <small>Eşit bölmek için tüm payları boş bırakın.</small>
+                <label class="col-sm-4" th:each="s : ${e.shares}">
+                    <span th:text="${s.debtor.displayName}"></span> (TL)
+                    <input class="form-control" inputmode="decimal" th:name="|share_${s.debtor.id}|" th:value="${s.amount}">
+                </label>
+                <div><button class="btn btn-success">Kaydet</button></div>
+            </form>
+        </details>
+        <div th:if="${owner}" class="mt-3 pt-3 border-top">
+            <small th:if="${e.deletionBlocked}" class="text-secondary">Bekleyen veya onaylanmış ödemesi olan gider silinemez.</small>
+            <form th:unless="${e.deletionBlocked}" method="post" th:action="@{/expenses/{id}/delete(id=${e.id})}"
+                  onsubmit="return confirm('Bu gider ve payları silinsin mi?')">
+                <button class="btn btn-outline-danger btn-sm">Gideri sil</button>
+            </form>
+        </div>
+    </article>
+</main>
+</body>
+</html>

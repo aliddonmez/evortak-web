@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${title} · EvOrtak Web|"></title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <style>
+        body { background: #f5f7f3; color: #183b34; }
+        .container { max-width: 1056px; }
+        .narrow { max-width: 460px; }
+        .brand { color: #124d42; font-weight: 800; letter-spacing: -.035em; font-size: 1.15rem; }
+        .site-nav a { text-decoration: none; white-space: nowrap; }
+        .nav-links { display: flex; align-items: center; gap: .25rem; }
+        .nav-links a { padding: .5rem .7rem; border-radius: .65rem; color: #415b55; font-size: .93rem; font-weight: 500; }
+        .nav-links a:is(:hover,:focus-visible), .row-link:is(:hover,:focus-visible) {
+            background: #edf6ee; color: #12634c;
+        }
+        .panel {
+            background: white; padding: clamp(1rem, 3vw, 1.5rem); border-radius: 1rem;
+            border: 1px solid #e1e9e3; box-shadow: 0 3px 10px #153f3405; overflow-wrap: anywhere;
+        }
+        .btn-success, .hero { background: #124d42; color: white; }
+        .btn, .table th, .table td:not(:first-child) { white-space: nowrap; }
+        summary { color: #146c43; font-weight: 500; }
+        code { color: #124d42; overflow-wrap: anywhere; }
+        .icon { width: 1.25rem; height: 1.25rem; flex: none; fill: none; stroke: currentColor;
+                stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+        .icon-tile { display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem;
+                     flex: none; border-radius: .8rem; background: #e1f4eb; color: #18654f; }
+        .dashboard { font-variant-numeric: tabular-nums; }
+        .dashboard .hero { position: relative; overflow: hidden; overflow-wrap: anywhere; }
+        .hero-art { position: absolute; right: 0; bottom: 0; height: 100%; width: 38%; }
+        .dashboard h1 { font-size: clamp(1.6rem,4vw,2.2rem); letter-spacing: -.035em; }
+        .dashboard h2 { font-size: 1.1rem; font-weight: 700; margin: 0; letter-spacing: -.015em; }
+        .metric { color: #143f36; text-decoration: none; display: grid; align-items: center;
+                  grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
+        .metric .icon-tile, .metric .go { justify-self: end; }
+        @media (min-width: 768px) {
+            .metric h2 { grid-column: 1 / -1; margin-top: .4rem; font-size: clamp(.95rem, 2vw, 1.1rem); }
+            .metric small { align-self: start; }
+            .metric .go { align-self: end; }
+        }
+        .metric:is(:hover,:focus-visible) { border-color: #72a997; box-shadow: 0 4px 14px #13443710; }
+        .metric .value { justify-self: start; font-size: 2rem; font-weight: 750; line-height: 1; }
+        .metric .value.badge { font-size: 1.5rem; padding: .35rem .7rem; }
+        .metric small { color: #536963; font-size: .875rem; }
+        .metric .go { color: #146c52; font-size: .875rem; font-weight: 700; }
+        .task-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,25%) 7rem 6rem;
+                    align-items: center; gap: .75rem; padding-block: .8rem; }
+        .task-row + .task-row, .feed-item + .feed-item { border-top: 1px solid #eef1ef; }
+        .task-row .badge { justify-self: center; max-width: 100%; padding: .45rem .75rem; }
+        .task-row time, .task-row form { justify-self: end; }
+        .task-title, .feed-title, .payment-copy { min-width: 0; }
+        .expense-name { display: inline-block; max-width: calc(100% - 7rem); vertical-align: middle; }
+        .task-title, .row-link { text-decoration: none; font-weight: 500; color: #223d36; }
+        .task-title:is(:hover,:focus-visible) { color: #13835e; text-decoration: underline; }
+        .row-link { display: block; padding: .7rem .5rem; border-radius: .55rem; }
+        .feed-item { font-size: .95rem; }
+        .payment { display: grid; grid-template-columns: minmax(0,1fr) auto; background: #fff7e1; color: #644308; }
+        #notifications { scroll-margin-top: 1rem; }
+        @media (max-width: 959px) {
+            .site-nav .container { flex-wrap: wrap; }
+            .nav-links { order: 3; width: 100%; justify-content: space-between; }
+        }
+        @media (max-width: 767px) {
+            .dashboard .hero-art { display: none; }
+            .metric { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .35rem .8rem; }
+            .metric .value { grid-row: 1 / 3; grid-column: 1; min-width: 2.5rem; text-align: center; }
+            .metric .icon-tile { grid-row: 1; grid-column: 3; width: 2rem; height: 2rem; }
+            .metric h2, .metric small { grid-column: 2; }
+            .metric .go { grid-column: 3; grid-row: 2; }
+            .task-row { grid-template-columns: minmax(0,1fr) auto auto; gap: .5rem; }
+            .task-title { grid-column: 1 / -1; }
+            .task-row .badge { justify-self: start; }
+        }
+        @media (max-width: 639px) {
+            .nav-links { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; }
+            .nav-links a { padding: .45rem .1rem; font-size: .875rem; }
+            .metric h2 { font-size: 1rem; }
+            .task-row time { font-size: .8rem; }
+            .task-row .btn { font-size: .8rem; }
+        }
+    </style>
+</head>
+<body>
+<nav th:fragment="nav" class="site-nav bg-white border-bottom" aria-label="Ana menü">
+    <div class="container d-flex align-items-center justify-content-between gap-2 py-3">
+        <a class="brand d-inline-flex align-items-center gap-2" href="/">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M2 11 12 3l10 8M5 9v12h14V9M9 14l2 2 4-4"/>
+            </svg>EvOrtak Web
+        </a>
+        <div class="nav-links">
+            <a href="/house">Evim</a>
+            <a href="/shopping">Alışveriş</a>
+            <a href="/tasks">Görevler</a>
+            <a href="/expenses">Giderler</a>
+            <a href="/#notifications">Bildirimler</a>
+            <a href="/settings">Ayarlar</a>
+        </div>
+        <form th:action="@{/logout}" method="post">
+            <button class="btn btn-outline-secondary btn-sm text-nowrap">Çıkış yap</button>
+        </form>
+    </div>
+</nav>
+</body>
+</html>

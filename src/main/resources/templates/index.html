@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Ana sayfa')}"></head>
+<body>
+<th:block th:if="${actor != null}">
+    <nav th:replace="~{layout :: nav}"></nav>
+    <main th:if="${actor.house == null}" id="notifications" class="container py-5">
+        <h1>EvOrtak Web</h1>
+        <p>Görevlerinizi, giderlerinizi ve bildirimlerinizi görmek için ev oluşturun veya bir eve katılın.</p>
+        <a class="btn btn-success" href="/house">Evim</a>
+    </main>
+    <th:block th:if="${actor.house != null}">
+        <main th:replace="~{dashboard :: summary}"></main>
+    </th:block>
+</th:block>
+<main th:if="${actor == null}" class="container py-5">
+    <header class="hero rounded-4 p-4 p-md-5">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 11 12 3l10 8M5 9v12h14V9M9 14l2 2 4-4"/>
+        </svg>
+        <h1 class="display-4 fw-bold mt-4">EvOrtak Web</h1>
+        <p class="lead mb-0">Ev arkadaşlarınla işleri paylaş, alışverişi planla ve ortak giderleri takip et.</p>
+        <div class="d-flex flex-wrap gap-2 mt-4">
+            <a class="btn btn-light" href="/shopping">Alışveriş listem</a>
+            <a class="btn btn-outline-light" href="/house">Evim</a>
+            <a class="btn btn-outline-light" href="/login">Giriş yap</a>
+            <a class="btn btn-outline-light" href="/register">Kayıt ol</a>
+        </div>
+    </header>
+    <div class="row g-3 mt-1">
+        <section class="col-md-4">
+            <div class="bg-white rounded-4 h-100 p-4">
+                <span class="text-success small fw-bold" aria-hidden="true">01</span>
+                <h2 class="h5 fw-bold mt-3">Görevler</h2>
+                <p class="text-body-secondary mb-0">Sıranın kimde olduğunu ve işi kimin yaptığını gör.</p>
+            </div>
+        </section>
+        <section class="col-md-4">
+            <div class="bg-white rounded-4 h-100 p-4">
+                <span class="text-success small fw-bold" aria-hidden="true">02</span>
+                <h2 class="h5 fw-bold mt-3">Alışveriş</h2>
+                <p class="text-body-secondary mb-0">İhtiyaçları miktarlarıyla listele ve alınanları işaretle.</p>
+            </div>
+        </section>
+        <section class="col-md-4">
+            <div class="bg-white rounded-4 h-100 p-4">
+                <span class="text-success small fw-bold" aria-hidden="true">03</span>
+                <h2 class="h5 fw-bold mt-3">Giderler ve borçlar</h2>
+                <p class="text-body-secondary mb-0">Harcamaları bölüş ve karşılıklı ödemeleri takip et.</p>
+            </div>
+        </section>
+    </div>
+</main>
+</body>
+</html>

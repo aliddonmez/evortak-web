@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Giriş yap')}"></head>
+<body>
+<main class="container py-5 narrow">
+    <a class="brand" href="/">EvOrtak Web</a>
+    <h1 class="fw-bold mb-4">Giriş yap</h1>
+    <p class="alert alert-danger" th:if="${param.error}">E-posta veya şifre hatalı.</p>
+    <p class="alert alert-success" th:if="${param.registered}">Kaydın tamamlandı. Giriş yapabilirsin.</p>
+    <form class="panel" method="post" th:action="@{/login}">
+        <label class="form-label" for="username">E-posta</label>
+        <input class="form-control mb-3" id="username" name="username" type="email" maxlength="254" required>
+        <label class="form-label" for="password">Şifre</label>
+        <input class="form-control mb-3" id="password" name="password" type="password" maxlength="72" required>
+        <button class="btn btn-success w-100">Giriş yap</button>
+    </form>
+    <a class="link-success d-block mt-3" href="/register">Hesap oluştur</a>
+</main>
+</body>
+</html>

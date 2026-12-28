@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Görevler')}"></head>
+<body>
+<nav th:replace="~{layout :: nav}"></nav>
+<main class="container py-5">
+    <th:block th:replace="~{invalid :: alert(@{/tasks})}"></th:block>
+    <h1 class="fw-bold mb-4">Görevler</h1>
+    <form class="panel mb-4" method="post" th:action="@{/tasks}">
+        <div class="row g-3 align-items-end">
+            <label class="col-md-4">Görev
+                <input class="form-control" name="title" maxlength="100" required>
+            </label>
+            <label class="col-md-3">Sorumlu
+                <select class="form-select" name="assigneeId" required>
+                    <option th:each="u : ${board.members}" th:value="${u.id}" th:text="${u.displayName}"></option>
+                </select>
+            </label>
+            <label class="col-md-3">Son tarih
+                <input type="date" class="form-control" name="dueDate" th:min="${today}" th:value="${today}" required>
+            </label>
+            <div class="col-md-2"><button class="btn btn-success w-100">Ekle</button></div>
+        </div>
+    </form>
+    <p th:if="${board.tasks.empty}" class="panel text-center">Henüz görev yok.</p>
+    <article class="panel mb-3" th:each="task : ${board.tasks}"
+             th:with="nextDate=${task.dueDate.isBefore(today) ? today : task.dueDate.plusDays(1)}">
+        <div class="d-flex justify-content-between gap-2">
+            <h2 class="h5" th:text="${task.title}"></h2>
+            <time th:text="${#temporals.format(task.dueDate, 'dd.MM.yyyy')}"></time>
+        </div>
+        <p>Sorumlu <strong th:text="${task.plannedAssignee.displayName}"></strong></p>
+        <div class="d-flex flex-wrap gap-2" th:unless="${task.completed}">
+            <form method="post" th:action="@{/tasks/{id}/complete(id=${task.id})}">
+                <button class="btn btn-success">Tamamla</button>
+            </form>
+            <form class="d-flex gap-2" method="post" th:action="@{/tasks/{id}/postpone(id=${task.id})}">
+                <input type="date" name="dueDate" aria-label="Yeni tarih" class="form-control"
+                       th:min="${nextDate}" th:value="${nextDate}" required>
+                <button class="btn btn-outline-secondary">Ertele</button>
+            </form>
+        </div>
+        <div th:if="${task.completed}" th:with="next=${board.next(task)}">
+            <p class="text-success">Tamamlayan <strong th:text="${task.completedBy.displayName}"></strong>
+                · Sıradaki <strong th:text="${next.displayName}"></strong></p>
+            <div class="d-flex flex-wrap gap-2">
+                <form method="post" th:action="@{/tasks/{id}/undo(id=${task.id})}">
+                    <button class="btn btn-outline-secondary">Geri al</button>
+                </form>
+                <form class="d-flex gap-2" method="post" th:action="@{/tasks}">
+                    <input type="hidden" name="assigneeId" th:value="${next.id}">
+                    <input type="hidden" name="title" th:value="${task.title}">
+                    <input type="date" name="dueDate" class="form-control" aria-label="Sonraki görev tarihi"
+                           th:min="${today}" th:value="${nextDate}" required>
+                    <button class="btn btn-outline-success text-nowrap">Sonraki turu ekle</button>
+                </form>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap align-items-start gap-2 w-100 border-top pt-3 mt-2">
+            <details class="flex-grow-1">
+                <summary>Düzenle</summary>
+                <form class="d-flex align-items-end gap-2 flex-wrap mt-2" method="post"
+                      th:action="@{/tasks/{id}/edit(id=${task.id})}">
+                    <label>Görev başlığı
+                        <input class="form-control" name="title" th:value="${task.title}" maxlength="100" required>
+                    </label>
+                    <label>Son tarih
+                        <input type="date" class="form-control" name="dueDate" th:min="${today}"
+                               th:value="${task.dueDate}" required>
+                    </label>
+                    <button class="btn btn-success">Kaydet</button>
+                </form>
+            </details>
+            <form method="post" th:action="@{/tasks/{id}/delete(id=${task.id})}"
+                  onsubmit="return confirm('Bu kaydı silmek istiyor musunuz?')">
+                <button class="btn btn-sm btn-outline-danger">Sil</button>
+            </form>
+        </div>
+    </article>
+</main>
+</body>
+</html>

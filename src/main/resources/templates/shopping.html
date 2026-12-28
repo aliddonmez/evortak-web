@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Alışveriş listesi')}"></head>
+<body>
+<nav th:replace="~{layout :: nav}"></nav>
+<main class="container py-5">
+    <th:block th:replace="~{invalid :: alert(@{/shopping})}"></th:block>
+    
+    <h1 class="fw-bold mb-4">Alışveriş listesi</h1>
+    <p class="fw-semibold" th:text="${user.house.name}"></p>
+    <form class="panel mb-4" method="post" th:action="@{/shopping}">
+        <div class="row align-items-end g-3">
+            <div class="col-sm-5">
+                <label for="name" class="form-label">Ürün</label>
+                <input class="form-control" id="name" name="name" placeholder="Süt" maxlength="100" required>
+            </div>
+            <div class="col-sm-4">
+                <label for="quantity" class="form-label">Miktar</label>
+                <input class="form-control" id="quantity" name="quantity" placeholder="2 litre" maxlength="100" required>
+            </div>
+            <div class="col-sm-3"><button id="add" class="btn btn-success w-100">Ekle</button></div>
+        </div>
+    </form>
+    <p class="panel text-center" th:if="${items.empty}">Listen boş. İlk ürünü yukarıdan ekle.</p>
+    <article class="panel mb-2 d-flex flex-wrap gap-3 align-items-center" th:each="item : ${items}"
+             th:attr="data-purchased=${item.purchased}">
+        <div class="me-auto">
+            <h2 class="h5 mb-1" th:classappend="${item.purchased ? 'text-decoration-line-through' : ''}"
+                th:text="|${item.quantity} ${item.name}|"></h2>
+            <span class="small text-secondary" th:text="${item.purchased ? 'Alındı' : 'Alınacak'}"></span>
+        </div>
+        <form method="post" th:if="${!item.purchased}" th:action="@{/shopping/{id}/purchase(id=${item.id})}">
+            <button class="btn btn-outline-success purchase">Alındı</button>
+        </form>
+        <form method="post" th:if="${item.purchased}" th:action="@{/shopping/{id}/restore(id=${item.id})}">
+            <button class="btn btn-outline-secondary">Geri al / Yeniden ekle</button>
+        </form>
+        <div class="d-flex flex-wrap align-items-start gap-2 w-100 border-top pt-3 mt-2">
+            <details class="flex-grow-1">
+                <summary>Düzenle</summary>
+                <form class="d-flex align-items-end gap-2 flex-wrap mt-2" method="post"
+                      th:action="@{/shopping/{id}/edit(id=${item.id})}">
+                    <label>Ürün
+                        <input class="form-control" name="name" th:value="${item.name}" maxlength="100" required>
+                    </label>
+                    <label>Miktar
+                        <input class="form-control" name="quantity" th:value="${item.quantity}" maxlength="100" required>
+                    </label>
+                    <button class="btn btn-success">Kaydet</button>
+                </form>
+            </details>
+            <form method="post" th:action="@{/shopping/{id}/delete(id=${item.id})}"
+                  onsubmit="return confirm('Bu kaydı silmek istiyor musunuz?')">
+                <button class="btn btn-sm btn-outline-danger">Sil</button>
+            </form>
+        </div>
+    </article>
+</main>
+</body>
+</html>
