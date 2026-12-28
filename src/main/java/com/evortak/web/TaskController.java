@@ -40,6 +40,13 @@ public class TaskController implements FormErrors {
         return "redirect:/tasks";
     }
 
+    @PostMapping("/{id}/next")
+    String nextRound(Principal principal, @PathVariable Long id,
+                     @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dueDate) {
+        tasks.nextRound(principal.getName(), id, dueDate);
+        return "redirect:/tasks";
+    }
+
     @PostMapping("/{id}/undo")
     String undo(Principal principal, @PathVariable Long id) {
         tasks.undo(principal.getName(), id);

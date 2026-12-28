@@ -12,5 +12,6 @@ public interface TaskItemRepository extends JpaRepository<TaskItem, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<TaskItem> findLockedByIdAndHouse(Long id, House house);
     List<TaskItem> findByHouseAndCompletedFalseOrderByDueDateAscIdAsc(House house);
+    List<TaskItem> findByHouseAndPlannedAssigneeAndCompletedFalse(House house, AppUser assignee);
     List<TaskItem> findTop3ByHouseOrderByIdDesc(House house);
 }

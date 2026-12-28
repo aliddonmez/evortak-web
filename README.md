@@ -1,3 +1,5 @@
+[![EvOrtak CI/CD](https://github.com/aliddonmez/evortak-web/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/aliddonmez/evortak-web/actions/workflows/ci-cd.yml)
+
 # EvOrtak Web
 
 Ev arkadaşları görev sırasını, ortak alışveriş listesini, giderleri ve ödemeleri aynı ev üzerinden yönetir. Uygulama Java 17, Spring Boot, Thymeleaf ve Spring Security kullanır. H2, PostgreSQL uyumluluk modunda bellekte çalışır. Uygulama kapanınca kayıtlar silinir.
@@ -24,7 +26,7 @@ python3 scripts/ai_test_agent.py
 
 İlk komut birim ve entegrasyon testlerini, ikinci komut yalnızca Headless Chrome testlerini çalıştırır. Temiz sonuçlar için ilk komutu `mvn clean test` ile değiştirebilirsiniz. İki test grubu arasında `clean` çalıştırmayın. Ajan her iki grubun `target/surefire-reports/*.xml` dosyalarını birlikte okur.
 
-[AI test raporu](target/ai-agent-report.md) test sayılarını, hata mesajlarını, kısa hata izlerini ve [gereksinimlere](docs/requirements.md) göre sınır durum önerilerini içerir. Ajan, JUnit metotlarını XML ile karşılaştırır. `*IntegrationTest` entegrasyon, `*E2ETest` E2E sınıfıdır. Diğer testler birim testi sayılır. Yeni testlerin gereksinim bağlantılarını `scripts/ai_test_agent.py` içindeki `RULES` tablosuna ekleyin. Bu eşleşmeler tek başına gereksinimin tüm yollarının sınandığını kanıtlamaz.
+[AI test raporu](https://github.com/aliddonmez/evortak-web/actions/workflows/ci-cd.yml) test sayılarını, hata mesajlarını, kısa hata izlerini ve [gereksinimlere](docs/requirements.md) göre sınır durum önerilerini içerir. Ajan, JUnit metotlarını XML ile karşılaştırır. `*IntegrationTest` entegrasyon, `*E2ETest` E2E sınıfıdır. Diğer testler birim testi sayılır. Yeni testlerin gereksinim bağlantılarını `scripts/ai_test_agent.py` içindeki `RULES` tablosuna ekleyin. Bu eşleşmeler tek başına gereksinimin tüm yollarının sınandığını kanıtlamaz.
 
 Ajan, başarısız veya atlanan test, eksik aşama, bozuk XML ya da kaynak ve sonuç uyuşmazlığı olduğunda raporu yazıp `1` ile çıkar. API anahtarının olmaması ve sağlayıcı hataları tek başına başarısızlık yaratmaz. Ajanın çevrimdışı testlerini çalıştırmak için `python3 -m unittest discover -s scripts -v` kullanın.
 

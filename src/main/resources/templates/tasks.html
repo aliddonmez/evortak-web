@@ -29,7 +29,7 @@
             <h2 class="h5" th:text="${task.title}"></h2>
             <time th:text="${#temporals.format(task.dueDate, 'dd.MM.yyyy')}"></time>
         </div>
-        <p>Sorumlu <strong th:text="${task.plannedAssignee.displayName}"></strong></p>
+        <p>Sorumlu <strong th:text="${task.plannedAssignee?.displayName ?: 'Atanmamış'}"></strong></p>
         <div class="d-flex flex-wrap gap-2" th:unless="${task.completed}">
             <form method="post" th:action="@{/tasks/{id}/complete(id=${task.id})}">
                 <button class="btn btn-success">Tamamla</button>
@@ -47,9 +47,8 @@
                 <form method="post" th:action="@{/tasks/{id}/undo(id=${task.id})}">
                     <button class="btn btn-outline-secondary">Geri al</button>
                 </form>
-                <form class="d-flex gap-2" method="post" th:action="@{/tasks}">
-                    <input type="hidden" name="assigneeId" th:value="${next.id}">
-                    <input type="hidden" name="title" th:value="${task.title}">
+                <form th:unless="${task.nextRoundCreated}" class="d-flex gap-2" method="post"
+                      th:action="@{/tasks/{id}/next(id=${task.id})}">
                     <input type="date" name="dueDate" class="form-control" aria-label="Sonraki görev tarihi"
                            th:min="${today}" th:value="${nextDate}" required>
                     <button class="btn btn-outline-success text-nowrap">Sonraki turu ekle</button>

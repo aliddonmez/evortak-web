@@ -14,13 +14,14 @@ public class TaskItem {
     private String title;
     @Column(nullable = false)
     private LocalDate dueDate;
-    @ManyToOne(optional = false)
+    @ManyToOne
     private AppUser plannedAssignee;
     @ManyToOne
     private AppUser completedBy;
     @ManyToOne
     private AppUser nextAssignee;
     private boolean completed;
+    private boolean nextRoundCreated;
     private int rotationOrder;
     @Version
     private long version;
@@ -45,6 +46,7 @@ public class TaskItem {
     }
 
     private int successorIndex(List<AppUser> members) {
+        if (plannedAssignee == null) return 0;
         for (int i = 0; i < members.size(); i++) {
             if (members.get(i).getId() > plannedAssignee.getId()) return i;
         }
@@ -53,6 +55,19 @@ public class TaskItem {
 
     AppUser next(List<AppUser> members) {
         return members.contains(nextAssignee) ? nextAssignee : members.get(successorIndex(members));
+    }
+
+    TaskItem createNextRound(LocalDate date, List<AppUser> members) {
+        if (!completed) throw new IllegalArgumentException("Önce mevcut turu tamamlayın.");
+        AppUser assignee = next(members);
+        TaskItem round = new TaskItem(house, title, date, assignee, members.indexOf(assignee));
+        nextRoundCreated = true;
+        return round;
+    }
+
+    void transferToSuccessor(List<AppUser> remaining) {
+        rotationOrder = successorIndex(remaining);
+        plannedAssignee = remaining.isEmpty() ? null : remaining.get(rotationOrder);
     }
 
     void undo(int plannedIndex) {
@@ -92,6 +107,7 @@ public class TaskItem {
     public AppUser getPlannedAssignee() { return plannedAssignee; }
     public AppUser getCompletedBy() { return completedBy; }
     public boolean isCompleted() { return completed; }
+    public boolean isNextRoundCreated() { return nextRoundCreated; }
     public int getRotationOrder() { return rotationOrder; }
     public long getVersion() { return version; }
 }

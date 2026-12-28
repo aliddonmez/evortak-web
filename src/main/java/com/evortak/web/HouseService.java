@@ -16,9 +16,11 @@ public class HouseService {
     private final InviteRepository invites;
 
     private final ExpenseRepository expenses;
+    private final TaskItemRepository tasks;
 
     public HouseService(AppUserRepository users, HouseRepository houses, InviteRepository invites,
-                        ExpenseRepository expenses) {
+                        ExpenseRepository expenses, TaskItemRepository tasks) {
+        this.tasks = tasks;
         this.expenses = expenses;
         this.users = users;
         this.houses = houses;
@@ -131,8 +133,11 @@ public class HouseService {
                         "Üyenin kapanmamış alacağı var. Alacak kapanmadan üye evden ayrılamaz veya çıkarılamaz.");
             }
         }
+        List<AppUser> remaining = members(home).stream().filter(u -> !actor.equals(u)).toList();
+        tasks.findByHouseAndPlannedAssigneeAndCompletedFalse(home, actor)
+                .forEach(task -> task.transferToSuccessor(remaining));
         if (actor.isAdmin()) {
-            members(home).stream().filter(u -> !actor.equals(u)).findFirst()
+            remaining.stream().findFirst()
                     .ifPresentOrElse(next -> next.join(home, Role.ADMIN), () -> {
                         Instant now = Instant.now();
                         invites.findByHouseAndUsedFalseAndRevokedFalseAndExpiresAtAfterOrderByIdDesc(home, now)

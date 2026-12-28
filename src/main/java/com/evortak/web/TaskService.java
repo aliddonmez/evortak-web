@@ -48,6 +48,13 @@ public class TaskService {
         task.complete(actor, houses.members(actor.getHouse()));
     }
 
+    public void nextRound(String email, Long id, LocalDate date) {
+        AppUser actor = houses.lockMember(email);
+        TaskItem task = lock(id, actor);
+        if (task.isNextRoundCreated()) return;
+        tasks.save(task.createNextRound(date, houses.members(actor.getHouse())));
+    }
+
     public void postpone(String email, Long id, LocalDate date) {
         lock(id, houses.lockMember(email)).postpone(date);
     }
@@ -55,7 +62,10 @@ public class TaskService {
     public void undo(String email, Long id) {
         AppUser actor = houses.lockMember(email);
         TaskItem task = lock(id, actor);
-        task.undo(Math.max(0, houses.members(actor.getHouse()).indexOf(task.getPlannedAssignee())));
+        if (!task.isCompleted()) return;
+        List<AppUser> members = houses.members(actor.getHouse());
+        if (!members.contains(task.getPlannedAssignee())) task.transferToSuccessor(members);
+        task.undo(members.indexOf(task.getPlannedAssignee()));
     }
 
     public void edit(String email, Long id, String title, LocalDate dueDate) {

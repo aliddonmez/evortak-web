@@ -55,7 +55,7 @@
         <div class="task-row" th:each="task : ${openTasks}">
             <a class="task-title text-truncate" th:title="${task.title}" th:href="@{/tasks/{id}(id=${task.id})}" th:text="${task.title}"></a>
             <span class="badge bg-light text-dark border rounded-pill text-truncate"
-                  th:title="${task.plannedAssignee.displayName}" th:text="${task.plannedAssignee.displayName}"></span>
+                  th:title="${task.plannedAssignee?.displayName}" th:text="${task.plannedAssignee?.displayName ?: 'Atanmamış'}"></span>
             <time class="text-secondary text-nowrap" th:datetime="${task.dueDate}"
                   th:text="${#temporals.format(task.dueDate, 'dd.MM.yyyy')}"></time>
             <form method="post" th:action="@{/tasks/{id}/complete(id=${task.id})}">

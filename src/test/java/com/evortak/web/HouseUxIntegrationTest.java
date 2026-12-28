@@ -68,6 +68,51 @@ class HouseUxIntegrationTest {
     }
 
     @Test
+    void nextRoundIsCreatedOnlyOnce() throws Exception {
+        LocalDate today = LocalDate.now();
+        String path = "/tasks/" + tasks.save(new TaskItem(home, "Çöp", today, admin, 0)).getId();
+        String tomorrow = today.plusDays(1).toString();
+        mvc.perform(send(admin, path + "/next").param("dueDate", tomorrow)).andExpect(status().isBadRequest());
+        mvc.perform(send(member, path + "/complete")).andExpect(redirectedUrl("/tasks"));
+        mvc.perform(send(other, path + "/next").param("dueDate", tomorrow)).andExpect(status().isForbidden());
+        for (AppUser actor : List.of(member, admin)) {
+            mvc.perform(send(actor, path + "/next").param("dueDate", tomorrow))
+                    .andExpect(redirectedUrl("/tasks"));
+        }
+        var open = tasks.findByHouseAndCompletedFalseOrderByDueDateAscIdAsc(home);
+        assertEquals(1, open.size());
+        assertEquals(member.getId(), open.get(0).getPlannedAssignee().getId());
+        assertEquals(today.plusDays(1), open.get(0).getDueDate());
+        mvc.perform(get(path).with(user(admin.getEmail())))
+                .andExpect(content().string(not(containsString("Sonraki turu ekle"))));
+    }
+
+    @Test
+    void removalTransfersOpenTasksAndPreservesHistoryUntilUndo() throws Exception {
+        Long open = tasks.save(new TaskItem(home, "Çöp", LocalDate.now(), member, 1)).getId();
+        Long done = tasks.save(new TaskItem(home, "Cam", LocalDate.now(), member, 1)).getId();
+        mvc.perform(send(member, "/tasks/" + done + "/complete")).andExpect(redirectedUrl("/tasks"));
+        mvc.perform(send(admin, remove)).andExpect(redirectedUrl("/house"));
+        TaskItem transferred = tasks.findById(open).orElseThrow();
+        assertEquals(admin.getId(), transferred.getPlannedAssignee().getId());
+        assertEquals(0, transferred.getRotationOrder());
+        TaskItem history = tasks.findById(done).orElseThrow();
+        assertEquals(member.getId(), history.getPlannedAssignee().getId());
+        assertEquals(member.getId(), history.getCompletedBy().getId());
+        mvc.perform(send(admin, "/tasks/" + done + "/undo")).andExpect(redirectedUrl("/tasks"));
+        assertEquals(admin.getId(), tasks.findById(done).orElseThrow().getPlannedAssignee().getId());
+    }
+
+    @Test
+    void leavingTransfersOpenTaskUntilLastMemberLeaves() throws Exception {
+        Long id = tasks.save(new TaskItem(home, "Çöp", LocalDate.now(), admin, 0)).getId();
+        mvc.perform(send(admin, "/house/leave")).andExpect(redirectedUrl("/house"));
+        assertEquals(member.getId(), tasks.findById(id).orElseThrow().getPlannedAssignee().getId());
+        mvc.perform(send(member, "/house/leave")).andExpect(redirectedUrl("/house"));
+        assertNull(tasks.findById(id).orElseThrow().getPlannedAssignee());
+    }
+
+    @Test
     void noHouseRedirectsOnlyListPages() throws Exception {
         AppUser guest = account("Deniz");
         String warning = "Önce bir ev oluşturmalı veya davet koduyla bir eve katılmalısınız.";
