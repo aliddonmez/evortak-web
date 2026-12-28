@@ -84,7 +84,9 @@ class FormValidationE2ETest {
         WebElement amount = element("input[name='totalAmount']");
         amount.clear();
         amount.sendKeys("50");
-        element("form[action$='/edit'] button").click();
+        WebElement saveButton = element("form[action$='/edit'] button");
+        browser.executeScript("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'});", saveButton);
+        wait.until(ExpectedConditions.elementToBeClickable(saveButton)).click();
         checkError("/expenses", "Özel payların toplamı gider tutarına eşit olmalı.");
         assertEquals("100.00", element("td.share").getText());
         assertTrue(element("#add-expense").isDisplayed());
